@@ -2,8 +2,9 @@
 
 Free, read-only health checks for Citrix Virtual Apps and Desktops, Citrix DaaS
 and Azure Virtual Desktop. Every file comes from a published Sessionright guide.
-The Citrix script is built on documented SDK cmdlets and writes one local HTML
-report. The queries read log data. They make no changes to your estate.
+The Citrix PowerShell files include an HTML health report and individual checks
+for Controller services, registration, licensing and logon problems. The AVD KQL
+queries read log data. These files make no changes to your estate.
 
 Read every file before you run it.
 
@@ -12,6 +13,16 @@ Read every file before you run it.
 | File | What it checks | Guide |
 | --- | --- | --- |
 | [citrix/Invoke-CitrixHealthCheck.ps1](citrix/Invoke-CitrixHealthCheck.ps1) | 15 read-only checks for Citrix Virtual Apps and Desktops and Citrix DaaS, built on documented SDK cmdlets and written to one colour-coded HTML report. | [Citrix health check PowerShell script](https://sessionright.com/blog/citrix-health-check-powershell-script) |
+| [citrix/Get-CitrixServiceStatus.ps1](citrix/Get-CitrixServiceStatus.ps1) | Lists FMA services whose status differs from OK on each CVAD Delivery Controller. | [Citrix health check checklist](https://sessionright.com/blog/citrix-health-check-checklist) |
+| [citrix/Get-CitrixUnregisteredVdas.ps1](citrix/Get-CitrixUnregisteredVdas.ps1) | Lists unregistered VDAs whose power state differs from Off and counts them by last deregistration reason. | [Citrix VDA registration guide](https://sessionright.com/blog/citrix-vda-unregistered) |
+| [citrix/Get-CitrixBrokerRegistrationEvents.ps1](citrix/Get-CitrixBrokerRegistrationEvents.ps1) | Reads up to 50 matching registration events from the local Application log. Run on a Delivery Controller. | [Citrix VDA registration guide](https://sessionright.com/blog/citrix-vda-unregistered) |
+| [citrix/Get-CitrixVdaVersionsByCatalog.ps1](citrix/Get-CitrixVdaVersionsByCatalog.ps1) | Groups machines by VDA version and lists registration exceptions in one catalog. Replace Win11-Prod with your catalog name. Requires Get-BrokerMachineV2 (2511 or later). | [Citrix VDA upgrade guide](https://sessionright.com/blog/citrix-vda-upgrade) |
+| [citrix/Test-CitrixLicenseServer.ps1](citrix/Test-CitrixLicenseServer.ps1) | Reads site and Controller licensing settings and tests LAS policy engine compatibility. Run on a Delivery Controller and replace ls01.corp.example with your License Server name. | [Citrix LAS checklist](https://sessionright.com/blog/citrix-licensing-las-checklist) |
+| [citrix/Get-CitrixLicensingGraceState.ps1](citrix/Get-CitrixLicensingGraceState.ps1) | Reads site grace flags, hours left and peak usage. Lists Controllers whose licensing state differs from LasConnectionOK. | [Citrix LAS checklist](https://sessionright.com/blog/citrix-licensing-las-checklist) |
+| [citrix/Get-CitrixLicenseUsage.ps1](citrix/Get-CitrixLicenseUsage.ps1) | Reads license edition, model and peak usage. Counts sessions by delivery group and session state. | [Citrix license renewal guide](https://sessionright.com/blog/citrix-license-renewal-options) |
+| [citrix/Get-CitrixLogonPhaseDurations.ps1](citrix/Get-CitrixLogonPhaseDurations.ps1) | Reads brokering duration and logon phase timestamps for new connections over the last day. Replace ddc01.example.local with your on-premises Monitor Service Controller. | [Citrix slow logon guide](https://sessionright.com/blog/citrix-logon-slow) |
+| [citrix/Get-CitrixFailedToStartMachines.ps1](citrix/Get-CitrixFailedToStartMachines.ps1) | Lists machines the Broker flags as FailedToStart or StuckOnBoot. | [Citrix slow logon guide](https://sessionright.com/blog/citrix-logon-slow) |
+| [citrix/Get-CitrixConnectionFailures.ps1](citrix/Get-CitrixConnectionFailures.ps1) | Counts connection failures in the last 24 hours by machine and failure reason. | [Citrix slow logon guide](https://sessionright.com/blog/citrix-logon-slow) |
 | [avd/kql/billed-mb-per-counter.kql](avd/kql/billed-mb-per-counter.kql) | Records and billed megabytes per performance counter over the last day, for the session hosts you name. | [AVD monitoring guide](https://sessionright.com/blog/avd-monitoring-guide) |
 | [avd/kql/latest-unavailable-host-status.kql](avd/kql/latest-unavailable-host-status.kql) | The latest health status from the last 30 minutes for every session host that is not Available, with component versions and session counts. | [AVD monitoring guide](https://sessionright.com/blog/avd-monitoring-guide) |
 | [avd/kql/completed-without-connecting.kql](avd/kql/completed-without-connecting.kql) | Connection attempts in the last day that reached Completed without ever reaching Connected, joined to their errors. | [AVD monitoring guide](https://sessionright.com/blog/avd-monitoring-guide) |
@@ -22,7 +33,7 @@ Read every file before you run it.
 | [avd/kql/connection-errors-by-user-count.kql](avd/kql/connection-errors-by-user-count.kql) | The ten connection errors that affect the most users, limited to errors where ServiceError is false. | [AVD no available resources](https://sessionright.com/blog/avd-no-available-resources) |
 | [avd/kql/fslogix-event-counts.kql](avd/kql/fslogix-event-counts.kql) | FSLogix Operational and Admin event IDs counted per host over the last day, with the last time each was seen. | [FSLogix event ID 26](https://sessionright.com/blog/fslogix-event-id-26) |
 
-## Run the Citrix health check
+## Run the Citrix HTML health report
 
 Use the built-in Read Only Administrator role, scoped to all the objects you want
 to check ([CVAD delegated administration](https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/secure/delegated-administration.html),
@@ -62,6 +73,35 @@ Controller and site checks because those cmdlets are disabled remotely
 [full guide](https://sessionright.com/blog/citrix-health-check-powershell-script)
 for parameters, report statuses and coverage limits. This is a snapshot, not a
 full assessment.
+
+## Run a single-purpose Citrix check
+
+Read the file and replace any example name before running it from the `citrix`
+folder. For SDK checks, use the Read Only Administrator role and SDK session
+described above. For example, run `.\Get-CitrixServiceStatus.ps1` in a CVAD SDK
+session to list FMA services whose status differs from OK on each Controller.
+See the [Citrix health check checklist](https://sessionright.com/blog/citrix-health-check-checklist).
+
+- **Registration.** Run the unregistered VDA check on a Controller or in a DaaS
+  Remote PowerShell SDK session after `Get-XdAuthentication`. Run the Broker
+  registration events check on the Delivery Controller whose local Application
+  log you want to read. The [VDA registration guide](https://sessionright.com/blog/citrix-vda-unregistered)
+  explains the deregistration reasons and event IDs.
+- **Catalog upgrades.** Replace `Win11-Prod` with your catalog name. The script
+  uses `Get-BrokerMachineV2`, introduced in 2511. See the
+  [VDA upgrade guide](https://sessionright.com/blog/citrix-vda-upgrade) for older
+  Controllers and post-upgrade registration checks.
+- **Licensing.** Run the LAS compatibility test on a Delivery Controller.
+  Replace `ls01.corp.example` with your License Server name. The
+  [LAS checklist](https://sessionright.com/blog/citrix-licensing-las-checklist)
+  explains test results and licensing grace flags. The
+  [license renewal guide](https://sessionright.com/blog/citrix-license-renewal-options)
+  explains how to interpret peak usage and session counts.
+- **Slow logons.** For the logon phase query, replace `ddc01.example.local` with
+  your on-premises Monitor Service Controller. The query uses your Windows
+  credentials. The failed-start and connection-failure checks use the Broker SDK.
+  See the [slow logon guide](https://sessionright.com/blog/citrix-logon-slow) for
+  the phase timestamps, machine fault states and failure counts.
 
 ## Run a KQL query
 
